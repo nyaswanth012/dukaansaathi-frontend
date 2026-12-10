@@ -1,49 +1,6 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
 @import 'tailwindcss';
-
-@theme {
-  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-
-  /* Background & Surface */
-  --color-bg: #F8F9FA;
-  --color-card: #FFFFFF;
-
-  /* Primary brand: deep navy blue — trustworthy, business-like */
-  --color-primary: #1E40AF;
-  --color-primary-hover: #1D4ED8;
-  --color-primary-light: #EFF6FF;
-  --color-primary-muted: #BFDBFE;
-
-  /* Semantic colours */
-  --color-success: #15803D;
-  --color-success-light: #DCFCE7;
-  --color-warning: #B45309;
-  --color-warning-light: #FEF3C7;
-  --color-error: #B91C1C;
-  --color-error-light: #FEE2E2;
-
-  /* Typography */
-  --color-text: #0F172A;
-  --color-text-secondary: #475569;
-  --color-text-muted: #64748B;
-
-  /* Borders */
-  --color-border: #E2E8F0;
-  --color-border-strong: #CBD5E1;
-
-  /* Sidebar: dark charcoal, not purple */
-  --color-sidebar: #0F172A;
-  --color-sidebar-hover: #1E293B;
-  --color-sidebar-active: #1E3A5F;
-  --color-sidebar-text: #94A3B8;
-  --color-sidebar-text-active: #FFFFFF;
-
-  /* Radii */
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
-}
+@import './styles/tokens.css';
 
 * {
   box-sizing: border-box;
@@ -51,23 +8,36 @@
 
 html, body, #root {
   height: 100%;
-  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-  background: #F8F9FA;
-  color: #0F172A;
+  font-family: var(--font-sans);
+  background-color: var(--color-bg);
+  color: var(--color-text);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* ── Custom scrollbar ─────────────────────────────────────────────────────── */
-::-webkit-scrollbar { width: 4px; height: 4px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #D1D5DB; border-radius: 4px; }
-::-webkit-scrollbar-thumb:hover { background: #9CA3AF; }
+h1, h2, h3, .font-display {
+  font-family: var(--font-display);
+}
 
-/* ── Keyframes ─────────────────────────────────────────────────────────────── */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Custom Scrollbar ────────────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #C4D6CE; border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: #96B3A6; }
+
+/* ── Keyframes ───────────────────────────────────────────────────────────── */
 @keyframes slideUp {
   from { transform: translateY(8px); opacity: 0; }
   to   { transform: translateY(0);   opacity: 1; }
+}
+
+@keyframes slideDown {
+  from { transform: translateY(-6px); opacity: 0; }
+  to   { transform: translateY(0);    opacity: 1; }
 }
 
 @keyframes fadeIn {
@@ -76,8 +46,8 @@ html, body, #root {
 }
 
 @keyframes toastIn {
-  from { transform: translateX(100%); opacity: 0; }
-  to   { transform: translateX(0);    opacity: 1; }
+  from { transform: translateY(12px) scale(0.97); opacity: 0; }
+  to   { transform: translateY(0) scale(1);       opacity: 1; }
 }
 
 @keyframes spin {
@@ -85,80 +55,101 @@ html, body, #root {
 }
 
 @keyframes dots {
-  0%, 80%, 100% { opacity: 0; transform: scale(0.8); }
-  40%           { opacity: 1; transform: scale(1); }
+  0%, 80%, 100% { opacity: 0.25; transform: scale(0.8); }
+  40%           { opacity: 1;    transform: scale(1); }
 }
 
 @keyframes wave {
-  0%, 100% { height: 4px; }
-  50%       { height: 20px; }
+  0%, 100% { transform: scaleY(0.35); }
+  50%       { transform: scaleY(1); }
 }
 
 @keyframes countUp {
-  from { opacity: 0; transform: translateY(6px); }
+  from { opacity: 0; transform: translateY(4px); }
   to   { opacity: 1; transform: translateY(0); }
 }
 
-@keyframes pulse-ring {
-  0%   { transform: scale(1);   opacity: 0.6; }
-  100% { transform: scale(1.5); opacity: 0;   }
+@keyframes pulseRing {
+  0%   { transform: scale(0.95); opacity: 0.55; }
+  100% { transform: scale(1.45); opacity: 0; }
 }
 
 @keyframes scanLaser {
-  0%   { top: 2%; opacity: 0.8; }
-  50%  { top: 96%; opacity: 1; }
-  100% { top: 2%; opacity: 0.8; }
+  0%   { top: 4%;  opacity: 0.85; }
+  50%  { top: 94%; opacity: 1; }
+  100% { top: 4%;  opacity: 0.85; }
 }
 
-/* ── Animation utility classes ─────────────────────────────────────────────── */
-.animate-slide-up  { animation: slideUp  0.2s ease-out; }
-.animate-fade-in   { animation: fadeIn   0.2s ease-out; }
-.animate-toast-in  { animation: toastIn  0.3s ease-out; }
-.animate-count-up  { animation: countUp  0.35s ease-out; }
-.animate-spin-slow { animation: spin 0.8s linear infinite; }
-.animate-scan-laser { animation: scanLaser 2.4s ease-in-out infinite; }
+@keyframes shimmer {
+  0%   { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+/* ── Animation Utilities ─────────────────────────────────────────────────── */
+.animate-slide-up    { animation: slideUp   0.18s cubic-bezier(0.16, 1, 0.3, 1); }
+.animate-slide-down  { animation: slideDown 0.16s cubic-bezier(0.16, 1, 0.3, 1); }
+.animate-fade-in     { animation: fadeIn    0.18s ease-out; }
+.animate-toast-in    { animation: toastIn   0.22s cubic-bezier(0.16, 1, 0.3, 1); }
+.animate-count-up    { animation: countUp   0.28s ease-out; }
+.animate-spin-slow   { animation: spin      0.85s linear infinite; }
+.animate-scan-laser  { animation: scanLaser 2.2s ease-in-out infinite; }
+.animate-pulse-ring  { animation: pulseRing 1.5s cubic-bezier(0.2, 0.8, 0.2, 1) infinite; }
+
+.skeleton-shimmer {
+  background: linear-gradient(90deg, #EAF2EE 25%, #DCE9E2 50%, #EAF2EE 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
 
 .dot-1 { animation: dots 1.4s ease-in-out 0s   infinite; }
 .dot-2 { animation: dots 1.4s ease-in-out 0.2s infinite; }
 .dot-3 { animation: dots 1.4s ease-in-out 0.4s infinite; }
 
-.wave-bar { animation: wave 0.8s ease-in-out infinite; }
-.wave-bar:nth-child(2) { animation-delay: 0.1s; }
-.wave-bar:nth-child(3) { animation-delay: 0.2s; }
-.wave-bar:nth-child(4) { animation-delay: 0.3s; }
-.wave-bar:nth-child(5) { animation-delay: 0.4s; }
+.wave-bar {
+  transform-origin: center;
+  animation: wave 0.75s ease-in-out infinite;
+}
+.wave-bar:nth-child(2) { animation-delay: 0.12s; }
+.wave-bar:nth-child(3) { animation-delay: 0.24s; }
+.wave-bar:nth-child(4) { animation-delay: 0.36s; }
+.wave-bar:nth-child(5) { animation-delay: 0.48s; }
 
-/* ── Prefers-reduced-motion: disable non-essential animations ─────────────── */
+/* ── Density Support ─────────────────────────────────────────────────────── */
+[data-density="compact"] .page-shell {
+  gap: 0.9rem;
+  padding: 1rem;
+}
+
+/* ── Reduced Motion Accessibility ────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
-  .animate-slide-up,
-  .animate-fade-in,
-  .animate-toast-in,
-  .animate-count-up,
-  .animate-spin-slow,
-  .dot-1, .dot-2, .dot-3,
-  .wave-bar {
-    animation: none !important;
-    transition: none !important;
-    opacity: 1 !important;
-    transform: none !important;
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
 
-/* ── Focus styles ────────────────────────────────────────────────────────────── */
-input:focus,
-select:focus,
-textarea:focus,
-button:focus-visible {
-  outline: 2px solid #1E40AF;
+/* ── Focus Rings ─────────────────────────────────────────────────────────── */
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid #059669;
   outline-offset: 2px;
 }
 
-/* ── Sidebar transition ──────────────────────────────────────────────────────── */
-.sidebar-transition {
-  transition: width 0.2s ease, opacity 0.2s ease;
-}
-
-/* ── Mobile nav overlay ───────────────────────────────────────────────────────── */
-.mobile-nav-overlay {
-  transition: opacity 0.2s ease;
+/* ── Print Styles ────────────────────────────────────────────────────────── */
+@media (prefers-color-scheme: light) {}
+@media print {
+  aside, header, .no-print {
+    display: none !important;
+  }
+  main {
+    overflow: visible !important;
+  }
+  body, #root {
+    background: #FFFFFF !important;
+    height: auto !important;
+  }
 }

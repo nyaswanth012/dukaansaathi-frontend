@@ -1,7 +1,8 @@
 import { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useApp } from '../store';
-import { useVoiceSession, VoiceState } from '../hooks/useVoiceSession';
+import { useApp, fmt } from '../store';
+import { useVoiceSession } from '../hooks/useVoiceSession';
+import { Button, Badge, Card } from '../components/ui';
 
 interface SuggestedPrompt {
   label: string;
@@ -9,42 +10,53 @@ interface SuggestedPrompt {
   category: string;
 }
 
+interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant' | 'error';
+  text: string;
+  time: string;
+}
+
 const LANGUAGE_PROMPTS: Record<string, SuggestedPrompt[]> = {
   te: [
-    { label: 'రమేష్ కి 1 kg బియ్యం అమ్మాను', query: 'రమేష్ కి 1 kg బియ్యం అమ్మాను', category: 'sale' },
-    { label: 'బియ్యం ఎంత స్టాక్ ఉంది?', query: 'బియ్యం ఎంత స్టాక్ ఉంది?', category: 'stock' },
-    { label: 'రమేష్ ఎంత బాకీ ఉన్నాడు?', query: 'రమేష్ ఎంత బాకీ ఉన్నాడు?', category: 'khata' },
-    { label: 'ఈరోజు అమ్మకాలు ఎంత?', query: 'ఈరోజు అమ్మకాలు ఎంత?', category: 'sales' },
+    { label: 'రమేష్ కి 1 kg బియ్యం అమ్మాను', query: 'రమేష్ కి 1 kg బియ్యం అమ్మాను', category: 'Sale' },
+    { label: 'బియ్యం ఎంత స్టాక్ ఉంది?', query: 'బియ్యం ఎంత స్టాక్ ఉంది?', category: 'Stock' },
+    { label: 'రమేష్ ఎంత బాకీ ఉన్నాడు?', query: 'రమేష్ ఎంత బాకీ ఉన్నాడు?', category: 'Khata' },
+    { label: 'ఈరోజు అమ్మకాలు ఎంత?', query: 'ఈరోజు అమ్మకాలు ఎంత?', category: 'Sales' },
   ],
   hi: [
-    { label: 'रमेश को 1 किलो चावल बेचा', query: 'रमेश को 1 किलो चावल बेचा', category: 'sale' },
-    { label: 'चावल का कितना स्टॉक बचा है?', query: 'चावल का कितना स्टॉक बचा है?', category: 'stock' },
-    { label: 'रमेश पर कितना उधार बाकी है?', query: 'रमेश पर कितना उधार बाकी है?', category: 'khata' },
-    { label: 'आज की कुल कमाई कितनी हुई?', query: 'आज की कुल कमाई कितनी हुई?', category: 'sales' },
+    { label: 'रमेश को 1 किलो चावल बेचा', query: 'रमेश को 1 किलो चावल बेचा', category: 'Sale' },
+    { label: 'चावल का कितना स्टॉक बचा है?', query: 'चावल का कितना स्टॉक बचा है?', category: 'Stock' },
+    { label: 'रमेश पर कितना उधार बाकी है?', query: 'रमेश पर कितना उधार बाकी है?', category: 'Khata' },
+    { label: 'आज की कुल कमाई कितनी हुई?', query: 'आज की कुल कमाई कितनी हुई?', category: 'Sales' },
   ],
   ta: [
-    { label: 'ரமேஷிற்கு 1 கிலோ அரிசி விற்றேன்', query: 'ரமேஷிற்கு 1 கிலோ அரிசி விற்றேன்', category: 'sale' },
-    { label: 'அரிசி இருப்பு எவ்வளவு உள்ளது?', query: 'அரிசி இருப்பு எவ்வளவு உள்ளது?', category: 'stock' },
-    { label: 'ரமேஷ் எவ்வளவு கடன் பாக்கி வைத்துள்ளார்?', query: 'ரமேஷ் எவ்வளவு கடன் பாக்கி வைத்துள்ளார்?', category: 'khata' },
-    { label: 'இன்றைய விற்பனை எவ்வளவு?', query: 'இன்றைய விற்பனை எவ்வளவு?', category: 'sales' },
+    { label: 'ரமேஷிற்கு 1 கிலோ அரிசி விற்றேன்', query: 'ரமேஷிற்கு 1 கிலோ அரிசி விற்றேன்', category: 'Sale' },
+    { label: 'அரிசி இருப்பு எவ்வளவு உள்ளது?', query: 'அரிசி இருப்பு எவ்வளவு உள்ளது?', category: 'Stock' },
+    { label: 'ரமேஷ் எவ்வளவு கடன் பாக்கி வைத்துள்ளார்?', query: 'ரமேஷ் எவ்வளவு கடன் பாக்கி வைத்துள்ளார்?', category: 'Khata' },
+    { label: 'இன்றைய விற்பனை எவ்வளவு?', query: 'இன்றைய விற்பனை எவ்வளவு?', category: 'Sales' },
   ],
   kn: [
-    { label: 'ರಮೇಶ್‌ಗೆ 1 ಕೆಜಿ ಅಕ್ಕಿ ಮಾರಾಟ ಮಾಡಿದೆ', query: 'ರಮೇಶ್‌ಗೆ 1 ಕೆಜಿ ಅಕ್ಕಿ ಮಾರಾಟ ಮಾಡಿದೆ', category: 'sale' },
-    { label: 'ಅಕ್ಕಿ ಎಷ್ಟು ಸ್ಟಾಕ್ ಉಳಿದಿದೆ?', query: 'ಅಕ್ಕಿ ಎಷ್ಟು ಸ್ಟಾಕ್ ಉಳಿದಿದೆ?', category: 'stock' },
-    { label: 'ರಮೇಶ್ ಎಷ್ಟು ಸಾಲ ಬಾಕಿ ಉಳಿಸಿಕೊಂಡಿದ್ದಾರೆ?', query: 'ರಮೇಶ್ ಎಷ್ಟು ಸಾಲ ಬಾಕಿ ಉಳಿಸಿಕೊಂಡಿದ್ದಾರೆ?', category: 'khata' },
-    { label: 'ಇಂದಿನ ಒಟ್ಟು ಮಾರಾಟ ಎಷ್ಟು?', query: 'ಇಂದಿನ ಒಟ್ಟು ಮಾರಾಟ ಎಷ್ಟು?', category: 'sales' },
+    { label: 'ರಮೇಶ್‌ಗೆ 1 ಕೆಜಿ ಅಕ್ಕಿ ಮಾರಾಟ ಮಾಡಿದೆ', query: 'ರಮೇಶ್‌ಗೆ 1 ಕೆಜಿ ಅಕ್ಕಿ ಮಾರಾಟ ಮಾಡಿದೆ', category: 'Sale' },
+    { label: 'ಅಕ್ಕಿ ಎಷ್ಟು ಸ್ಟಾಕ್ ಉಳಿದಿದೆ?', query: 'ಅಕ್ಕಿ ಎಷ್ಟು ಸ್ಟಾಕ್ ಉಳಿದಿದೆ?', category: 'Stock' },
+    { label: 'ರಮೇಶ್ ಎಷ್ಟು ಸಾಲ ಬಾಕಿ ಉಳಿಸಿಕೊಂಡಿದ್ದಾರೆ?', query: 'ರಮೇಶ್ ಎಷ್ಟು ಸಾಲ ಬಾಕಿ ಉಳಿಸಿಕೊಂಡಿದ್ದಾರೆ?', category: 'Khata' },
+    { label: 'ಇಂದಿನ ಒಟ್ಟು ಮಾರಾಟ ಎಷ್ಟು?', query: 'ಇಂದಿನ ಒಟ್ಟು ಮಾರಾಟ ಎಷ್ಟು?', category: 'Sales' },
   ],
   en: [
-    { label: 'Sold 1 kg rice to Ramesh', query: 'Sold 1 kg rice to Ramesh', category: 'sale' },
-    { label: 'How much rice is left?', query: 'How much rice is left?', category: 'stock' },
-    { label: 'Who owes me money?', query: 'Who owes me money?', category: 'khata' },
-    { label: 'How much did I sell today?', query: 'How much did I sell today?', category: 'sales' },
+    { label: 'Sold 1 kg rice to Ramesh', query: 'Sold 1 kg rice to Ramesh', category: 'Sale' },
+    { label: 'How much rice is left?', query: 'How much rice is left?', category: 'Stock' },
+    { label: 'Who owes me money?', query: 'Who owes me money?', category: 'Khata' },
+    { label: 'How much did I sell today?', query: 'How much did I sell today?', category: 'Sales' },
   ],
 };
 
+function nowLabel() {
+  return new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+}
+
 export default function AIAssistant() {
-  const { t, i18n } = useTranslation();
-  const { navigate } = useApp();
+  const { i18n } = useTranslation();
+  const { navigate, refreshData } = useApp();
   const currentLang = i18n.language ? i18n.language.substring(0, 2) : 'en';
 
   const {
@@ -66,7 +78,51 @@ export default function AIAssistant() {
 
   const [textInput, setTextInput] = useState('');
   const [selectedLanguage, setSelectedLanguage] = useState(currentLang);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const lastTranscriptRef = useRef('');
+  const lastReplyRef = useRef('');
+  const lastErrorRef = useRef('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (transcript && transcript !== lastTranscriptRef.current) {
+      lastTranscriptRef.current = transcript;
+      setMessages(prev => [
+        ...prev,
+        { id: 'u_' + Date.now() + Math.random(), role: 'user', text: transcript, time: nowLabel() },
+      ]);
+    }
+  }, [transcript]);
+
+  useEffect(() => {
+    if (spokenReply && spokenReply !== lastReplyRef.current) {
+      lastReplyRef.current = spokenReply;
+      setMessages(prev => [
+        ...prev,
+        { id: 'a_' + Date.now() + Math.random(), role: 'assistant', text: spokenReply, time: nowLabel() },
+      ]);
+    }
+  }, [spokenReply]);
+
+  useEffect(() => {
+    if (errorMessage && errorMessage !== lastErrorRef.current) {
+      lastErrorRef.current = errorMessage;
+      setMessages(prev => [
+        ...prev,
+        { id: 'e_' + Date.now() + Math.random(), role: 'error', text: errorMessage, time: nowLabel() },
+      ]);
+    }
+  }, [errorMessage]);
+
+  useEffect(() => {
+    if (saleSuccessMessage) {
+      refreshData();
+    }
+  }, [saleSuccessMessage, refreshData]);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, pendingSale, state]);
 
   const prompts = LANGUAGE_PROMPTS[selectedLanguage] || LANGUAGE_PROMPTS.en;
 
@@ -93,133 +149,134 @@ export default function AIAssistant() {
     sendTextCommand(query, selectedLanguage);
   };
 
+  const statusMeta = {
+    LISTENING: { label: 'Listening to you…', dot: 'bg-[#10B981] animate-pulse', badge: 'success' as const },
+    SPEAKING: { label: 'DukaanSaathi Speaking', dot: 'bg-[#10B981] animate-pulse', badge: 'info' as const },
+    PROCESSING: { label: 'Checking shop records…', dot: 'bg-[#F59E0B] animate-pulse', badge: 'warning' as const },
+    CONFIRMATION_REQUIRED: { label: 'Confirmation Required', dot: 'bg-[#F97316]', badge: 'warning' as const },
+    READY: { label: 'Voice Companion Ready', dot: 'bg-[#10B981]', badge: 'success' as const },
+    CONNECTING: { label: 'Connecting…', dot: 'bg-[#10B981] animate-pulse', badge: 'info' as const },
+    DISCONNECTED: { label: 'HTTP Fallback Active', dot: 'bg-[#7D948B]', badge: 'default' as const },
+    ERROR: { label: 'Connection Issue', dot: 'bg-[#EF4444]', badge: 'error' as const },
+  }[state];
+
   return (
-    <div className="flex flex-col h-full bg-[#F8FAFC]">
-      {/* Top Bar / Header */}
-      <div className="border-b border-[#E2E8F0] bg-white px-6 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div className="flex flex-col h-full bg-[#F4F8F6] pb-16 md:pb-0">
+      {/* Assistant Header */}
+      <div className="border-b border-[#DCE7E1] bg-white px-4 sm:px-6 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-[#0F172A] flex items-center justify-center text-white">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <div className="w-10 h-10 rounded-[11px] bg-[#032B21] flex items-center justify-center text-white shadow-xs flex-shrink-0">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
               <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
               <line x1="12" y1="19" x2="12" y2="22" />
             </svg>
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl font-bold text-[#0F172A]">DukaanSaathi</h1>
-              <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-[#EEF2FF] text-[#4338CA] border border-[#C7D2FE]">
-                Voice Operating Assistant
-              </span>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-base sm:text-lg font-bold text-[#0F241D]">DukaanSaathi AI</h1>
+              <Badge variant="info">Voice Companion</Badge>
             </div>
-            <p className="text-xs text-[#64748B]">Your shop, just talk &bull; Multilingual real-time voice &amp; sales billing</p>
+            <p className="text-xs text-[#5A7168]">Grounded in your live inventory, sales &amp; Khata ledger</p>
           </div>
         </div>
 
-        {/* State Indicator Badge */}
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-md border border-[#E2E8F0] bg-[#F1F5F9] text-xs">
-            <span
-              className={`w-2 h-2 rounded-full ${
-                state === 'LISTENING'
-                  ? 'bg-[#10B981] animate-pulse'
-                  : state === 'SPEAKING'
-                  ? 'bg-[#3B82F6] animate-pulse'
-                  : state === 'PROCESSING'
-                  ? 'bg-[#F59E0B] animate-spin'
-                  : state === 'CONFIRMATION_REQUIRED'
-                  ? 'bg-[#F97316]'
-                  : state === 'READY'
-                  ? 'bg-[#10B981]'
-                  : 'bg-[#94A3B8]'
-              }`}
-            />
-            <span className="font-medium text-[#334155]">
-              {state === 'LISTENING' && 'Listening to you...'}
-              {state === 'SPEAKING' && 'DukaanSaathi Speaking'}
-              {state === 'PROCESSING' && 'Checking shop records...'}
-              {state === 'CONFIRMATION_REQUIRED' && 'Confirmation Required'}
-              {state === 'READY' && 'Voice Assistant Ready'}
-              {state === 'CONNECTING' && 'Connecting...'}
-              {state === 'DISCONNECTED' && 'Disconnected'}
-              {state === 'ERROR' && 'Connection Issue'}
-            </span>
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-[#DCE7E1] bg-[#F4F8F6] text-xs">
+            <span className={`w-2 h-2 rounded-full ${statusMeta.dot}`} />
+            <span className="font-medium text-[#233B32]">{statusMeta.label}</span>
           </div>
-
           {state === 'DISCONNECTED' && (
-            <button
-              onClick={connect}
-              className="text-xs font-semibold px-3 py-1.5 rounded bg-[#0F172A] text-white hover:bg-[#1E293B]"
-            >
-              Reconnect
-            </button>
+            <Button variant="dark" size="xs" onClick={connect}>
+              Reconnect Voice
+            </Button>
           )}
         </div>
       </div>
 
-      {/* Main Assistant Body */}
-      <div className="flex-1 overflow-y-auto px-4 md:px-8 py-6 max-w-4xl w-full mx-auto flex flex-col gap-6">
-        {/* Language Selection Pills */}
-        <div className="flex flex-wrap items-center gap-1.5 bg-white p-2 rounded-lg border border-[#E2E8F0]">
-          <span className="text-xs font-medium text-[#64748B] px-2">Spoken Language:</span>
-          {[
-            { code: 'te', label: 'తెలుగు' },
-            { code: 'hi', label: 'हिन्दी' },
-            { code: 'en', label: 'English' },
-            { code: 'ta', label: 'தமிழ்' },
-            { code: 'kn', label: 'ಕನ್ನಡ' },
-          ].map((lang) => (
-            <button
-              key={lang.code}
-              onClick={() => setSelectedLanguage(lang.code)}
-              className={`text-xs px-2.5 py-1 rounded font-medium transition-colors ${
-                selectedLanguage === lang.code
-                  ? 'bg-[#0F172A] text-white'
-                  : 'bg-transparent text-[#475569] hover:bg-[#F1F5F9]'
-              }`}
-            >
-              {lang.label}
-            </button>
-          ))}
+      {/* Main Scrollable Conversation & Voice Workspace */}
+      <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 max-w-4xl w-full mx-auto flex flex-col gap-5">
+        {/* Spoken Language Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-white px-3.5 py-2.5 rounded-[12px] border border-[#DCE7E1]">
+          <span className="text-xs font-semibold text-[#5A7168]">Spoken Language</span>
+          <div className="flex flex-wrap items-center gap-1">
+            {[
+              { code: 'te', label: 'తెలుగు' },
+              { code: 'hi', label: 'हिन्दी' },
+              { code: 'en', label: 'English' },
+              { code: 'ta', label: 'தமிழ்' },
+              { code: 'kn', label: 'ಕನ್ನಡ' },
+            ].map(lang => (
+              <button
+                key={lang.code}
+                type="button"
+                onClick={() => setSelectedLanguage(lang.code)}
+                className={`text-xs px-2.5 py-1 rounded-[7px] font-medium transition-colors cursor-pointer ${
+                  selectedLanguage === lang.code
+                    ? 'bg-[#0F241D] text-white'
+                    : 'bg-transparent text-[#3E5C51] hover:bg-[#EDF4F0]'
+                }`}
+              >
+                {lang.label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        {/* Central Voice Command Panel */}
-        <div className="bg-white rounded-xl border border-[#E2E8F0] shadow-sm p-6 flex flex-col items-center justify-center text-center">
-          <p className="text-xs uppercase tracking-wider text-[#64748B] font-semibold mb-3">
-            Natural Voice Command
+        {/* Interactive Voice Stage */}
+        <Card padding="lg" className="flex flex-col items-center text-center relative overflow-hidden">
+          <p className="text-[11px] uppercase tracking-[0.08em] text-[#057A55] font-semibold mb-2">
+            Multilingual Voice Billing &amp; Store Q&amp;A
           </p>
-          <p className="text-base text-[#0F172A] max-w-lg font-medium mb-6">
-            Say what you sold or ask about your shop naturally in your own language.
-            <br />
-            <span className="text-xs text-[#64748B] font-normal">
-              Example: &ldquo;Ramesh ki 1 kg rice ammanu&rdquo; or &ldquo;How much rice is left?&rdquo;
-            </span>
+          <h2 className="text-base sm:text-lg font-semibold text-[#0F241D] max-w-lg">
+            Speak naturally in your mother tongue or type below
+          </h2>
+          <p className="text-xs text-[#5A7168] mt-1 mb-6">
+            Try: &ldquo;Ramesh ki 1 kg rice ammanu&rdquo; or &ldquo;How much rice is left?&rdquo;
           </p>
 
-          {/* Clean Mic Button (Restrained Kirana Aesthetic, No Purple AI Orbs) */}
+          {/* Mic Button with Live Animation Rings */}
           <div className="relative flex items-center justify-center mb-4">
+            {state === 'LISTENING' && (
+              <>
+                <span className="absolute w-24 h-24 rounded-full bg-[#EF4444]/20 animate-pulse-ring" />
+                <span className="absolute w-20 h-20 rounded-full bg-[#EF4444]/30 animate-ping" />
+              </>
+            )}
+            {state === 'SPEAKING' && (
+              <span className="absolute w-24 h-24 rounded-full bg-[#10B981]/20 animate-pulse-ring" />
+            )}
+
             <button
+              type="button"
               onClick={handleMicClick}
-              aria-label={state === 'LISTENING' ? 'Stop listening' : 'Start speaking'}
-              className={`w-20 h-20 rounded-full flex items-center justify-center transition-all ${
+              aria-label={state === 'LISTENING' ? 'Stop listening' : state === 'SPEAKING' ? 'Interrupt speaking' : 'Start speaking'}
+              className={`relative z-10 w-18 h-18 rounded-full flex items-center justify-center transition-all cursor-pointer shadow-md ${
                 state === 'LISTENING'
-                  ? 'bg-[#EF4444] text-white shadow-lg ring-4 ring-red-100 scale-105'
+                  ? 'bg-[#DC2626] text-white scale-105 ring-4 ring-[#FEE2E2]'
                   : state === 'SPEAKING'
-                  ? 'bg-[#3B82F6] text-white ring-4 ring-blue-100'
-                  : 'bg-[#0F172A] text-white hover:bg-[#1E293B] shadow-sm'
+                  ? 'bg-[#057A55] text-white ring-4 ring-[#D1FAE5]'
+                  : state === 'PROCESSING'
+                  ? 'bg-[#D97706] text-white ring-4 ring-[#FEF3C7]'
+                  : 'bg-[#032B21] text-white hover:bg-[#1E293B]'
               }`}
             >
               {state === 'LISTENING' ? (
-                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                  <rect x="6" y="6" width="12" height="12" rx="2" fill="white" />
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                  <rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor" />
                 </svg>
               ) : state === 'SPEAKING' ? (
-                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-                  <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
-                </svg>
+                <div className="flex items-center gap-1 h-6" aria-hidden="true">
+                  <span className="w-1 h-5 bg-white rounded-full wave-bar" />
+                  <span className="w-1 h-6 bg-white rounded-full wave-bar" />
+                  <span className="w-1 h-4 bg-white rounded-full wave-bar" />
+                  <span className="w-1 h-6 bg-white rounded-full wave-bar" />
+                  <span className="w-1 h-4 bg-white rounded-full wave-bar" />
+                </div>
+              ) : state === 'PROCESSING' ? (
+                <div className="w-6 h-6 border-2 border-white border-t-transparent rounded-full animate-spin" />
               ) : (
-                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
                   <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
                   <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
                   <line x1="12" y1="19" x2="12" y2="22" />
@@ -228,206 +285,211 @@ export default function AIAssistant() {
             </button>
           </div>
 
-          <p className="text-xs font-semibold text-[#334155]">
-            {state === 'LISTENING' && 'Tap to stop & process'}
-            {state === 'SPEAKING' && 'Assistant speaking • Tap to interrupt'}
-            {state === 'PROCESSING' && 'Checking database records...'}
-            {state === 'READY' && 'Tap microphone to speak'}
+          <p className="text-xs font-semibold text-[#233B32]">
+            {state === 'LISTENING' && 'Listening… tap to stop & process'}
+            {state === 'SPEAKING' && 'Speaking… tap to interrupt'}
+            {state === 'PROCESSING' && 'Checking authoritative database records…'}
+            {(state === 'READY' || state === 'DISCONNECTED' || state === 'CONNECTING' || state === 'ERROR' || state === 'CONFIRMATION_REQUIRED') &&
+              'Tap microphone to speak'}
           </p>
+        </Card>
 
-          {/* Active Transcript */}
-          {transcript && (
-            <div className="mt-4 w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg p-3 text-left">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">You said:</span>
-              <p className="text-sm font-semibold text-[#0F172A] mt-0.5">&ldquo;{transcript}&rdquo;</p>
-            </div>
-          )}
-
-          {/* Spoken Reply Text */}
-          {spokenReply && (
-            <div className="mt-2 w-full bg-[#F0FDF4] border border-[#BBF7D0] rounded-lg p-3 text-left">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-[#15803D]">DukaanSaathi:</span>
-              <p className="text-sm text-[#14532D] mt-0.5">{spokenReply}</p>
-            </div>
-          )}
-        </div>
-
-        {/* Section 19: Visual Confirmation Card */}
-        {pendingSale && (
-          <div className="bg-white rounded-xl border-2 border-[#F97316] shadow-sm p-6 flex flex-col gap-4">
-            <div className="flex items-center justify-between border-b border-[#FED7AA] pb-3">
-              <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#F97316]" />
-                <h2 className="text-base font-bold text-[#9A3412]">Review &amp; Confirm Sale</h2>
+        {/* Conversational Chat History */}
+        {messages.length > 0 && (
+          <div className="flex flex-col gap-3">
+            {messages.map(msg => (
+              <div
+                key={msg.id}
+                className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'} animate-slide-up`}
+              >
+                <div
+                  className={`max-w-[85%] sm:max-w-[75%] rounded-[14px] px-4 py-3 text-sm leading-relaxed ${
+                    msg.role === 'user'
+                      ? 'bg-[#0F241D] text-white rounded-br-[4px]'
+                      : msg.role === 'error'
+                      ? 'bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA] rounded-bl-[4px]'
+                      : 'bg-white text-[#0F241D] border border-[#DCE7E1] saas-card rounded-bl-[4px]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-4 mb-1">
+                    <span
+                      className={`text-[10px] font-semibold uppercase tracking-wider ${
+                        msg.role === 'user'
+                          ? 'text-[#7D948B]'
+                          : msg.role === 'error'
+                          ? 'text-[#DC2626]'
+                          : 'text-[#057A55]'
+                      }`}
+                    >
+                      {msg.role === 'user' ? 'You' : msg.role === 'error' ? 'System Notice' : 'DukaanSaathi'}
+                    </span>
+                    <span className="text-[10px] opacity-60 tabular-nums">{msg.time}</span>
+                  </div>
+                  <p className="whitespace-pre-wrap">{msg.text}</p>
+                </div>
               </div>
-              <span className="text-xs px-2.5 py-1 rounded bg-[#FFEDD5] text-[#9A3412] font-semibold">
-                Pending Merchant Confirmation
+            ))}
+          </div>
+        )}
+
+        {/* Thinking indicator when processing */}
+        {state === 'PROCESSING' && (
+          <div className="flex justify-start animate-fade-in">
+            <div className="bg-white border border-[#DCE7E1] rounded-[14px] rounded-bl-[4px] px-4 py-3 flex items-center gap-2.5 text-xs text-[#5A7168]">
+              <span className="flex gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#057A55] dot-1" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[#057A55] dot-2" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[#057A55] dot-3" />
               </span>
+              <span>Querying your shop records…</span>
+            </div>
+          </div>
+        )}
+
+        {/* Interactive Sale Confirmation Card */}
+        {pendingSale && (
+          <Card padding="md" className="border-2 border-[#F59E0B] bg-[#FFFBEB]/30 space-y-4 animate-slide-up">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[#FDE68A]">
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#F59E0B]" />
+                <h2 className="text-base font-bold text-[#92400E]">Review &amp; Confirm Sale</h2>
+              </div>
+              <Badge variant="warning" dot>Pending Merchant Confirmation</Badge>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-              <div>
-                <span className="text-[#64748B] block">Customer</span>
-                <span className="text-sm font-bold text-[#0F172A]">{pendingSale.customerName}</span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="p-3 rounded-[10px] bg-white border border-[#DCE7E1]">
+                <span className="text-[#5A7168] block">Customer</span>
+                <span className="text-sm font-bold text-[#0F241D]">{pendingSale.customerName}</span>
               </div>
-              <div>
-                <span className="text-[#64748B] block">Payment Mode &amp; Verification</span>
-                <span className="text-sm font-semibold text-[#0F172A]">
+              <div className="p-3 rounded-[10px] bg-white border border-[#DCE7E1]">
+                <span className="text-[#5A7168] block">Payment &amp; Verification</span>
+                <span className="text-sm font-semibold text-[#0F241D]">
                   {pendingSale.paymentMode} ({pendingSale.verificationStatus})
                 </span>
                 {pendingSale.verificationNotes && (
-                  <p className="text-[11px] text-[#C2410C] mt-0.5">{pendingSale.verificationNotes}</p>
+                  <p className="text-[11px] text-[#B45309] mt-0.5">{pendingSale.verificationNotes}</p>
                 )}
               </div>
             </div>
 
-            {/* Line Items Table */}
-            <div className="overflow-x-auto border border-[#E2E8F0] rounded-lg">
+            <div className="overflow-x-auto border border-[#DCE7E1] rounded-[10px] bg-white">
               <table className="w-full text-xs text-left">
-                <thead className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[#64748B]">
+                <thead className="bg-[#F4F8F6] border-b border-[#DCE7E1] text-[#5A7168]">
                   <tr>
-                    <th className="px-3 py-2">Item</th>
-                    <th className="px-3 py-2 text-right">Quantity</th>
-                    <th className="px-3 py-2 text-right">Unit Price</th>
-                    <th className="px-3 py-2 text-right">Total</th>
+                    <th className="px-3.5 py-2.5">Item</th>
+                    <th className="px-3.5 py-2.5 text-right">Quantity</th>
+                    <th className="px-3.5 py-2.5 text-right">Unit Price</th>
+                    <th className="px-3.5 py-2.5 text-right">Subtotal</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E2E8F0]">
+                <tbody className="divide-y divide-[#EDF4F0]">
                   {pendingSale.items.map((item, idx) => (
-                    <tr key={idx} className="hover:bg-[#F8FAFC]">
-                      <td className="px-3 py-2 font-medium text-[#0F172A]">{item.productName}</td>
-                      <td className="px-3 py-2 text-right">{item.quantity} {item.unit}</td>
-                      <td className="px-3 py-2 text-right font-mono">₹{item.unitPrice.toFixed(2)}</td>
-                      <td className="px-3 py-2 text-right font-bold font-mono">₹{item.subtotal.toFixed(2)}</td>
+                    <tr key={idx}>
+                      <td className="px-3.5 py-2.5 font-medium text-[#0F241D]">{item.productName}</td>
+                      <td className="px-3.5 py-2.5 text-right tabular-nums">{item.quantity} {item.unit}</td>
+                      <td className="px-3.5 py-2.5 text-right tabular-nums">{fmt(item.unitPrice)}</td>
+                      <td className="px-3.5 py-2.5 text-right font-bold tabular-nums">{fmt(item.subtotal)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
 
-            {/* Totals & Split */}
-            <div className="bg-[#FFF7ED] p-3.5 rounded-lg border border-[#FFEDD5] flex items-center justify-between">
+            <div className="bg-white p-3.5 rounded-[10px] border border-[#FDE68A] flex items-center justify-between">
               <div>
-                <span className="text-xs font-semibold text-[#9A3412]">Total Bill Amount:</span>
-                <div className="text-xs text-[#78350F] mt-0.5">
-                  Paid: ₹{pendingSale.amountPaid.toFixed(2)} &bull; Khata Credit: ₹{pendingSale.amountCredit.toFixed(2)}
-                </div>
+                <span className="text-xs font-semibold text-[#92400E]">Total Bill Amount</span>
+                <p className="text-xs text-[#78350F] mt-0.5 tabular-nums">
+                  Paid: {fmt(pendingSale.amountPaid)} · Khata Credit: {fmt(pendingSale.amountCredit)}
+                </p>
               </div>
-              <span className="text-xl font-bold font-mono text-[#9A3412]">₹{pendingSale.totalAmount.toFixed(2)}</span>
+              <span className="text-xl font-bold text-[#92400E] tabular-nums">{fmt(pendingSale.totalAmount)}</span>
             </div>
 
-            {/* Confirmation Buttons */}
-            <div className="flex items-center justify-end gap-3 pt-2">
-              <button
-                onClick={() => cancelSale(pendingSale.draftId)}
-                className="text-xs font-semibold px-4 py-2 rounded-lg border border-[#CBD5E1] text-[#475569] hover:bg-[#F1F5F9]"
-              >
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+              <Button variant="secondary" size="sm" onClick={() => cancelSale(pendingSale.draftId)}>
                 Cancel
-              </button>
-              <button
-                onClick={() => navigate('sales')}
-                className="text-xs font-semibold px-4 py-2 rounded-lg border border-[#CBD5E1] text-[#475569] hover:bg-[#F1F5F9]"
-              >
-                Edit in Sales
-              </button>
-              <button
-                onClick={() => confirmSale(pendingSale.draftId)}
-                className="text-xs font-bold px-5 py-2 rounded-lg bg-[#0F172A] text-white hover:bg-[#1E293B] shadow"
-              >
+              </Button>
+              <Button variant="secondary" size="sm" onClick={() => navigate('sales')}>
+                Open Sales
+              </Button>
+              <Button variant="dark" size="sm" onClick={() => confirmSale(pendingSale.draftId)}>
                 Confirm Sale (Avunu / Yes)
-              </button>
+              </Button>
             </div>
-          </div>
+          </Card>
         )}
 
         {/* Sale Success Notification */}
         {saleSuccessMessage && (
-          <div className="bg-[#F0FDF4] border border-[#86EFAC] rounded-xl p-4 flex items-center justify-between">
+          <div className="bg-[#ECFDF5] border border-[#A7F3D0] rounded-[12px] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-slide-up">
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full bg-[#22C55E] flex items-center justify-center text-white font-bold">
+              <div className="w-8 h-8 rounded-full bg-[#059669] flex items-center justify-center text-white font-bold flex-shrink-0">
                 ✓
               </div>
               <div>
-                <h3 className="text-sm font-bold text-[#166534]">Sale Finalized Successfully</h3>
-                <p className="text-xs text-[#15803D] mt-0.5">{saleSuccessMessage}</p>
+                <h3 className="text-sm font-bold text-[#065F46]">Sale Finalized Successfully</h3>
+                <p className="text-xs text-[#047857] mt-0.5">{saleSuccessMessage}</p>
               </div>
             </div>
-            <button
-              onClick={() => navigate('sales')}
-              className="text-xs font-semibold px-3 py-1.5 rounded bg-[#166534] text-white hover:bg-[#14532D]"
-            >
-              View in Sales
-            </button>
+            <Button variant="success" size="sm" onClick={() => navigate('sales')}>
+              View in Sales →
+            </Button>
           </div>
         )}
 
-        {/* Error Alert */}
-        {errorMessage && (
-          <div className="bg-[#FEF2F2] border border-[#FECACA] rounded-xl p-4 flex items-center gap-3">
-            <div className="w-8 h-8 rounded-full bg-[#EF4444] flex items-center justify-center text-white font-bold">
-              !
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-[#991B1B]">Voice Request</h3>
-              <p className="text-xs text-[#B91C1C] mt-0.5">{errorMessage}</p>
-            </div>
-          </div>
-        )}
-
-        {/* Suggested Spoken Phrases Chips */}
+        {/* Suggested Prompts */}
         <div>
-          <span className="text-xs font-semibold uppercase tracking-wider text-[#64748B] block mb-2">
-            Try speaking or tapping these shop queries:
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#5A7168] block mb-2.5">
+            Suggested Shop Commands
           </span>
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {prompts.map((p, idx) => (
               <button
                 key={idx}
+                type="button"
                 onClick={() => handlePromptClick(p.query)}
-                className="text-xs text-left px-3.5 py-2 rounded-lg bg-white border border-[#E2E8F0] hover:border-[#94A3B8] text-[#334155] hover:bg-[#F8FAFC] transition shadow-xs flex items-center gap-2"
+                className="text-left px-3.5 py-2.5 rounded-[10px] bg-white border border-[#DCE7E1] hover:border-[#A7F3D0] hover:bg-[#ECFDF5]/40 text-xs text-[#0F241D] transition-all cursor-pointer flex items-center justify-between gap-2"
               >
-                <span>&ldquo;{p.label}&rdquo;</span>
+                <span className="font-medium truncate">&ldquo;{p.label}&rdquo;</span>
+                <Badge variant="default">{p.category}</Badge>
               </button>
             ))}
           </div>
         </div>
 
-        {/* Shop Specific Vocabulary Tags */}
+        {/* Live Shop Vocabulary */}
         {shopVocabulary.length > 0 && (
-          <div className="bg-white p-3 rounded-lg border border-[#E2E8F0] text-xs">
-            <span className="text-[#64748B] font-semibold block mb-1.5">
-              Live Shop Vocabulary (Grounded in Database):
+          <Card padding="sm" className="text-xs">
+            <span className="text-[#5A7168] font-semibold block mb-2">
+              Live Shop Vocabulary (Grounded in Database)
             </span>
             <div className="flex flex-wrap gap-1.5">
               {shopVocabulary.slice(0, 15).map((term, i) => (
-                <span key={i} className="px-2 py-0.5 bg-[#F1F5F9] rounded text-[11px] text-[#475569]">
+                <span key={i} className="px-2.5 py-1 bg-[#EDF4F0] rounded-full text-[11px] font-medium text-[#233B32]">
                   {term}
                 </span>
               ))}
             </div>
-          </div>
+          </Card>
         )}
 
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Bottom Text Fallback Input */}
-      <div className="border-t border-[#E2E8F0] bg-white px-4 md:px-8 py-3">
+      {/* Bottom Composer */}
+      <div className="border-t border-[#DCE7E1] bg-white px-4 sm:px-6 py-3">
         <form onSubmit={handleSendText} className="max-w-4xl mx-auto flex items-center gap-2">
           <input
             type="text"
             value={textInput}
-            onChange={(e) => setTextInput(e.target.value)}
-            placeholder="Type your request or speak above (e.g., 'Ramesh ki 1 kg rice ammanu')..."
-            className="flex-1 text-sm px-4 py-2.5 rounded-lg border border-[#CBD5E1] focus:outline-none focus:ring-2 focus:ring-[#0F172A]"
+            onChange={e => setTextInput(e.target.value)}
+            placeholder="Ask about stock, Khata balances, or record a sale (e.g., 'Ramesh ki 1 kg rice ammanu')…"
+            className="flex-1 text-sm px-4 py-2.5 rounded-[10px] border border-[#DCE7E1] bg-[#F4F8F6] focus:bg-white focus:outline-none focus:border-[#057A55] focus:ring-3 focus:ring-[#ECFDF5] transition-all"
           />
-          <button
-            type="submit"
-            disabled={!textInput.trim()}
-            className="px-5 py-2.5 text-xs font-semibold rounded-lg bg-[#0F172A] text-white hover:bg-[#1E293B] disabled:opacity-50"
-          >
+          <Button type="submit" variant="dark" disabled={!textInput.trim()}>
             Send
-          </button>
+          </Button>
         </form>
       </div>
     </div>

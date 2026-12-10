@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { SectionHeader, Input, Button, Card, Divider } from '../components/ui';
+import { useState } from 'react';
+import { PageContainer, SectionHeader, Input, Button, Card, Divider, Badge } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { useApp } from '../store';
 import { useTranslation } from 'react-i18next';
@@ -14,6 +14,9 @@ export default function Settings() {
   const [ownerName, setOwnerName] = useState(user?.fullName || '');
   const [email] = useState(user?.email || '');
   const [lang, setLang] = useState<LangCode>((i18n.language?.split('-')[0] as LangCode) || 'en');
+  const [density, setDensity] = useState<'comfortable' | 'compact'>(() => {
+    return (localStorage.getItem('dukaanai_density') as 'comfortable' | 'compact') || 'comfortable';
+  });
   const [lowStockNotif, setLowStockNotif] = useState(true);
   const [paymentNotif, setPaymentNotif] = useState(true);
   const [khataNotif, setKhataNotif] = useState(true);
@@ -22,7 +25,12 @@ export default function Settings() {
   function handleLangChange(code: LangCode) {
     setLang(code);
     i18n.changeLanguage(code);
-    // Persisted automatically via i18next-browser-languagedetector localStorage cache
+  }
+
+  function handleDensityChange(next: 'comfortable' | 'compact') {
+    setDensity(next);
+    localStorage.setItem('dukaanai_density', next);
+    document.documentElement.dataset.density = next;
   }
 
   function handleSave() {
@@ -32,109 +40,159 @@ export default function Settings() {
   }
 
   return (
-    <div className="max-w-[720px] mx-auto p-6 flex flex-col gap-6">
-      <SectionHeader title={t('settings.title')} />
+    <PageContainer maxWidth="max-w-[820px]">
+      <SectionHeader
+        title={t('settings.title')}
+        subtitle="Manage your store profile, regional language, appearance, and notifications."
+      />
 
-      {/* Shop Profile */}
-      <div>
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-2">{t('settings.storeProfile')}</h2>
+      {/* Profile & Shop Information */}
+      <div className="space-y-2">
+        <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#5A7168]">
+          {t('settings.storeProfile')}
+        </h2>
         <Card padding="md" className="space-y-4">
-          <Input
-            label={t('settings.shopName')}
-            value={shopName}
-            onChange={e => setShopName(e.target.value)}
-            placeholder="Your Store Name"
-          />
-          <Input
-            label={t('settings.ownerName')}
-            value={ownerName}
-            onChange={e => setOwnerName(e.target.value)}
-            placeholder="Owner Full Name"
-          />
+          <div className="flex items-center justify-between pb-3 border-b border-[#EDF4F0]">
+            <div>
+              <p className="text-sm font-semibold text-[#0F241D]">{shopName || 'Your Store'}</p>
+              <p className="text-xs text-[#5A7168]">{email}</p>
+            </div>
+            {user?.shopId && <Badge variant="info">ID: {user.shopId.slice(0, 8)}</Badge>}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Input
+              label={t('settings.shopName')}
+              value={shopName}
+              onChange={e => setShopName(e.target.value)}
+              placeholder="Your Store Name"
+            />
+            <Input
+              label={t('settings.ownerName')}
+              value={ownerName}
+              onChange={e => setOwnerName(e.target.value)}
+              placeholder="Owner Full Name"
+            />
+          </div>
           <Input
             label={t('settings.email')}
             value={email}
             disabled
-            className="bg-[#F8F9FA] text-[#64748B] cursor-not-allowed"
           />
         </Card>
       </div>
 
-      {/* Preferences & AI Settings */}
-      <div>
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-2">{t('settings.aiLocalization')}</h2>
+      {/* Language & AI */}
+      <div className="space-y-2">
+        <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#5A7168]">
+          {t('settings.aiLocalization')}
+        </h2>
         <Card padding="md" className="space-y-4">
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-medium text-[#334155]">{t('settings.interfaceLanguage')}</label>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              {SUPPORTED_LANGUAGES.map(({ code, nativeLabel }) => (
+          <div className="flex flex-col gap-2">
+            <label className="text-[13px] font-medium text-[#233B32]">{t('settings.interfaceLanguage')}</label>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+              {SUPPORTED_LANGUAGES.map(({ code, nativeLabel, label }) => (
                 <button
                   key={code}
                   onClick={() => handleLangChange(code as LangCode)}
                   type="button"
-                  className={`py-2 px-3 rounded-[6px] text-xs font-medium border transition-colors cursor-pointer ${
+                  className={`py-2 px-3 rounded-[9px] text-xs font-medium border transition-all cursor-pointer text-left flex items-center justify-between ${
                     lang === code
-                      ? 'bg-[#1E40AF] text-white border-[#1E40AF]'
-                      : 'bg-white text-[#334155] border-[#E2E8F0] hover:border-[#BFDBFE]'
+                      ? 'bg-[#0F241D] text-white border-[#0F241D] shadow-xs'
+                      : 'bg-white text-[#233B32] border-[#DCE7E1] hover:border-[#C5D8CE] hover:bg-[#F4F8F6]'
                   }`}
                 >
-                  {nativeLabel}
+                  <span>{nativeLabel}</span>
+                  <span className={`text-[10px] ${lang === code ? 'text-[#7D948B]' : 'text-[#7D948B]'}`}>
+                    {code.toUpperCase()}
+                  </span>
                 </button>
               ))}
             </div>
-            <p className="text-[11px] text-[#94A3B8]">{t('settings.languageNote')}</p>
+            <p className="text-xs text-[#5A7168]">{t('settings.languageNote')}</p>
           </div>
 
           <Divider />
 
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-4">
             <div>
-              <p className="text-sm font-medium text-[#0F172A]">{t('settings.currency')}</p>
-              <p className="text-xs text-[#64748B]">{t('settings.currencyNote')}</p>
+              <p className="text-sm font-medium text-[#0F241D]">{t('settings.currency')}</p>
+              <p className="text-xs text-[#5A7168]">{t('settings.currencyNote')}</p>
             </div>
-            <span className="text-xs font-semibold text-[#0F172A] bg-[#F8F9FA] border border-[#E2E8F0] px-3 py-1 rounded-[6px]">
-              {t('settings.currencyValue')}
-            </span>
+            <Badge variant="outline">{t('settings.currencyValue')}</Badge>
           </div>
 
           <Divider />
 
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-4">
             <div>
-              <p className="text-sm font-medium text-[#0F172A]">{t('settings.aiVerification')}</p>
-              <p className="text-xs text-[#64748B]">{t('settings.aiVerificationNote')}</p>
+              <p className="text-sm font-medium text-[#0F241D]">{t('settings.aiVerification')}</p>
+              <p className="text-xs text-[#5A7168]">{t('settings.aiVerificationNote')}</p>
             </div>
-            <span className="text-xs font-semibold text-[#15803D] bg-[#DCFCE7] border border-[#BBF7D0] px-2.5 py-0.5 rounded-full">
-              {t('settings.aiVerificationStatus')}
-            </span>
+            <Badge variant="success" dot>{t('settings.aiVerificationStatus')}</Badge>
+          </div>
+        </Card>
+      </div>
+
+      {/* Appearance Settings */}
+      <div className="space-y-2">
+        <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#5A7168]">
+          Appearance &amp; Workspace
+        </h2>
+        <Card padding="md" className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <p className="text-sm font-medium text-[#0F241D]">Layout Density</p>
+              <p className="text-xs text-[#5A7168]">Adjust spacing across tables, cards, and dashboard panels</p>
+            </div>
+            <div className="flex items-center gap-1.5 bg-[#EDF4F0] p-1 rounded-[9px]">
+              {(['comfortable', 'compact'] as const).map(opt => (
+                <button
+                  key={opt}
+                  type="button"
+                  onClick={() => handleDensityChange(opt)}
+                  className={`px-3 py-1.5 rounded-[7px] text-xs font-semibold capitalize transition-all cursor-pointer ${
+                    density === opt
+                      ? 'bg-white text-[#0F241D] shadow-xs'
+                      : 'text-[#5A7168] hover:text-[#0F241D]'
+                  }`}
+                >
+                  {opt}
+                </button>
+              ))}
+            </div>
           </div>
         </Card>
       </div>
 
       {/* Notifications */}
-      <div>
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-2">{t('settings.notifications')}</h2>
-        <Card padding="md" className="space-y-1">
+      <div className="space-y-2">
+        <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#5A7168]">
+          {t('settings.notifications')}
+        </h2>
+        <Card padding="md" className="divide-y divide-[#EDF4F0]">
           {[
             { label: t('settings.notifLowStock'), sub: t('settings.notifLowStockDesc'), value: lowStockNotif, set: setLowStockNotif },
             { label: t('settings.notifPayment'), sub: t('settings.notifPaymentDesc'), value: paymentNotif, set: setPaymentNotif },
             { label: t('settings.notifKhata'), sub: t('settings.notifKhataDesc'), value: khataNotif, set: setKhataNotif },
           ].map(n => (
-            <div key={n.label} className="flex items-center justify-between py-3 border-b border-[#F1F5F9] last:border-0">
+            <div key={n.label} className="flex items-center justify-between py-3.5 first:pt-1 last:pb-1 gap-4">
               <div>
-                <p className="text-sm font-medium text-[#0F172A]">{n.label}</p>
-                <p className="text-xs text-[#64748B]">{n.sub}</p>
+                <p className="text-sm font-medium text-[#0F241D]">{n.label}</p>
+                <p className="text-xs text-[#5A7168] mt-0.5">{n.sub}</p>
               </div>
               <button
                 type="button"
+                role="switch"
+                aria-checked={n.value}
                 onClick={() => n.set(!n.value)}
-                className={`relative w-10 h-5 rounded-full transition-colors cursor-pointer flex-shrink-0 ${
-                  n.value ? 'bg-[#1E40AF]' : 'bg-[#E2E8F0]'
+                className={`relative w-11 h-6 rounded-full transition-colors cursor-pointer flex-shrink-0 ${
+                  n.value ? 'bg-[#057A55]' : 'bg-[#C5D8CE]'
                 }`}
               >
                 <span
-                  className={`block w-3.5 h-3.5 rounded-full bg-white transition-transform ${
-                    n.value ? 'translate-x-5.5' : 'translate-x-1'
+                  className={`block w-4 h-4 rounded-full bg-white shadow-xs transition-transform ${
+                    n.value ? 'translate-x-6' : 'translate-x-1'
                   }`}
                 />
               </button>
@@ -144,50 +202,44 @@ export default function Settings() {
       </div>
 
       {/* Legal & Compliance */}
-      <div>
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-2">{t('settings.legal')}</h2>
+      <div className="space-y-2">
+        <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#5A7168]">
+          {t('settings.legal')}
+        </h2>
         <Card padding="md" className="space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-4">
             <div>
-              <p className="text-sm font-medium text-[#0F172A]">{t('settings.termsOfService')}</p>
-              <p className="text-xs text-[#64748B]">{t('settings.termsDesc')}</p>
+              <p className="text-sm font-medium text-[#0F241D]">{t('settings.termsOfService')}</p>
+              <p className="text-xs text-[#5A7168]">{t('settings.termsDesc')}</p>
             </div>
-            <button
-              type="button"
-              onClick={() => navigate('terms-of-service')}
-              className="text-xs font-semibold text-[#1E40AF] hover:text-[#1D4ED8] hover:underline cursor-pointer"
-            >
+            <Button variant="secondary" size="xs" onClick={() => navigate('terms-of-service')}>
               {t('settings.viewTerms')}
-            </button>
+            </Button>
           </div>
 
           <Divider />
 
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-4">
             <div>
-              <p className="text-sm font-medium text-[#0F172A]">{t('settings.privacyPolicy')}</p>
-              <p className="text-xs text-[#64748B]">{t('settings.privacyDesc')}</p>
+              <p className="text-sm font-medium text-[#0F241D]">{t('settings.privacyPolicy')}</p>
+              <p className="text-xs text-[#5A7168]">{t('settings.privacyDesc')}</p>
             </div>
-            <button
-              type="button"
-              onClick={() => navigate('privacy-policy')}
-              className="text-xs font-semibold text-[#1E40AF] hover:text-[#1D4ED8] hover:underline cursor-pointer"
-            >
+            <Button variant="secondary" size="xs" onClick={() => navigate('privacy-policy')}>
               {t('settings.viewPrivacy')}
-            </button>
+            </Button>
           </div>
         </Card>
       </div>
 
       {/* Account Actions */}
       <div className="flex items-center justify-between pt-2">
-        <Button variant="secondary" size="sm" onClick={logout} className="text-[#DC2626] hover:bg-[#FEE2E2] border-[#E2E8F0]">
+        <Button variant="secondary" onClick={logout} className="text-[#DC2626] hover:bg-[#FEF2F2] hover:border-[#FECACA]">
           {t('settings.signOut')}
         </Button>
-        <Button variant="primary" size="sm" onClick={handleSave}>
+        <Button variant="primary" onClick={handleSave}>
           {saved ? t('settings.saved') : t('settings.savePreferences')}
         </Button>
       </div>
-    </div>
+    </PageContainer>
   );
 }
